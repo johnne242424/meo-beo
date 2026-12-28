@@ -1,0 +1,89 @@
+name: Windows app
+on:
+  push:
+    branches: [main, windows]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional release tag to create or update (e.g. v1.0.0)'
+        required: false
+        default: ''
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: windows, shell: pwsh } }
+    env: { CATCURSOR_DIR: '${{ github.workspace }}\settings' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          dotnet build -c Release -o out -nologo -v q
+          if ($LASTEXITCODE) { exit 1 }
+          mkdir ../shots, ../settings -Force | Out-Null
+          if (!(Test-Path cat.ico)) {
+            $p = Start-Process "out/Cat Cursor.exe" -ArgumentList '--icon', 'cat.ico' -Wait -PassThru
+            if ($p.ExitCode) { Get-Content "$env:TEMP/catcursor-error.txt"; exit 1 }
+            Copy-Item cat.ico ../shots; dotnet build -c Release -o out -nologo -v q
+          } else {
+            Copy-Item cat.ico ../shots
+          }
+          Compress-Archive -Path "out/Cat Cursor.exe" -DestinationPath "../Cat-Cursor-Windows.zip" -Force
+          Get-ChildItem out | Format-Table Name, Length
+      - name: Test
+        run: |
+          $bad = 0; $s = (Resolve-Path ../shots).Path
+          function Go($flag, $arg) { $env:CATCURSOR_DIR = "$pwd\..\settings\$($flag.Trim('-'))$(Split-Path $arg -Leaf)"; $p = Start-Process "out/Cat Cursor.exe" -ArgumentList $flag, "`"$arg`"" -PassThru; $null = $p.Handle; @{ p = $p; flag = $flag } }
+          function Done($l) { foreach ($x in $l) { if (!$x.p.WaitForExit(110000)) { "$($x.flag) hung"; $x.p.Kill(); $script:bad = 1 } elseif ($x.p.ExitCode) { "$($x.flag) returned $($x.p.ExitCode)"; $script:bad = 1 } } }
+          Done @((Go '--logictest' "$s\logic.txt"), (Go '--sheet' "$s\sheet.png"), (Go '--studiotest' $s))
+          Done @(1..3 | ForEach-Object { Go '--studiotest' "$s\again$_" })
+          Done @(, (Go '--screentest' $s))
+          Get-ChildItem $s -Recurse -Filter *.txt | Get-Content | Where-Object { $_ }
+          if (Test-Path "$env:TEMP/catcursor-error.txt") { Get-Content "$env:TEMP/catcursor-error.txt" }
+          Get-ChildItem ../settings -Recurse -Filter errors.txt | Get-Content
+          exit $bad
+      - name: Start it for real, then kill it
+        run: |
+          $e = (Resolve-Path "out/Cat Cursor.exe").Path; $p = Start-Process $e -PassThru; Start-Sleep 6
+          if ($p.HasExited) { "It closed by itself"; exit 1 }
+          "running, memory {0:N0} MB, processor {1:N1} s in 6 s" -f ($p.WorkingSet64 / 1MB), $p.TotalProcessorTime.TotalSeconds
+          "copies: " + (Get-Process 'Cat Cursor').Count
+          Start-Process $e -Wait; "copies after opening it twice: " + (Get-Process 'Cat Cursor').Count
+          $p.Kill(); Start-Sleep 2; $left = @(Get-Process 'Cat Cursor' -ErrorAction SilentlyContinue).Count; "copies after it was killed: $left"
+          if ($left) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: |
+            windows/out/Cat Cursor.exe
+            Cat-Cursor-Windows.zip
+            shots
+      - name: Create or update GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = if ("${{ inputs.release_tag }}" -ne "") { "${{ inputs.release_tag }}" } else { "${{ github.ref_name }}" }
+          $notes = @"
+          Bản dựng cho Windows 10/11 ($tag):
+
+          - Sửa lỗi khung đen bao quanh chú mèo sau khoảng 6-7 giây khi đang gõ chữ (tắt Windows ghosting, tách luồng đọc âm lượng/toàn màn hình, giữ vòng lặp phản hồi đều với Windows và ẩn cửa sổ gọn khi mờ hẳn).
+          - Thêm công tắc tắt riêng tiếng bấm chuột (Click sounds) trong tab Cursor, vẫn giữ tiếng meow, purr, cuộn trang và chóng mặt khi bật âm thanh.
+          - Đổi giao diện hồng sang tông xanh lá dịu mắt.
+          - Cập nhật icon ứng dụng theo ảnh avatar mới.
+
+          Cách dùng:
+          1. Tải Cat-Cursor-Windows.zip rồi giải nén (hoặc chạy thẳng Cat Cursor.exe).
+          2. Nếu Windows hiện cảnh báo SmartScreen, chọn More info > Run anyway.
+          3. Bấm Ctrl + Alt + Shift + C để bật hoặc tắt chú mèo bất cứ lúc nào.
+          "@
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "../Cat-Cursor-Windows.zip" "out/Cat Cursor.exe" --clobber
+          } else {
+            gh release create $tag "../Cat-Cursor-Windows.zip" "out/Cat Cursor.exe" --target main --title "Mèo béo $tag" --notes $notes
+          }
