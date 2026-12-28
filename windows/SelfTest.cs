@@ -168,6 +168,7 @@ static class SelfTest
         Wait(1.5); s.Snap(Path.Combine(dir, "studio-style.png")); Shot(Path.Combine(dir, "studio-screen.png")); int steps = 0;
         foreach (var now in s.ClickEverything()) { step = now; Wait(0.06); steps++; if (now == "cursor tab") { Wait(0.4); s.Snap(Path.Combine(dir, "studio-cursor.png")); } if (now == "style Emoji") { Wait(0.4); s.Snap(Path.Combine(dir, "studio-emoji.png")); } if (bad != null) { Check(now, false, bad); break; } }
         Check("every button works", bad == null, steps + " presses");
+        model.set.sounds = true; model.NotifyAudio();
         foreach (var l in Lang.All)
         {
             step = "language " + l.id; model.Speak(l.id); var on = new[] { "bear", "fox", "marmalade", "santa", "midnight", "smoke" };
@@ -180,6 +181,7 @@ static class SelfTest
             if (l.id == "en" || l.id == "vi") Studio.Snap(s.SoundMenu(), Path.Combine(dir, l.id + "-sound-menu.png"));
             foreach (var id in new[] { "midnight", "bunny" }) using (var i = Still.Image(Style.Builtins.First(x => x.id == id), Act.meow, 0.5f)) i.Save(Path.Combine(dir, l.id + "-says-" + id + ".png"), ImageFormat.Png);
         }
+        model.set.sounds = false; model.NotifyAudio();
         Check("switches languages while open", bad == null && model.custom.Count == 0, bad); step = "language menu"; var menu = s.Languages(); Check("the picker lists every language", Studio.Count(menu, "language") == Lang.All.Count + 1, Studio.Count(menu, "language")); s.OpenLanguages(true); Wait(0.3); Check("the picker opens", s.LanguagesOpen); Shot(Path.Combine(dir, "picker-screen.png")); s.OpenLanguages(false); Wait(0.3); Check("the picker closes", !s.LanguagesOpen && bad == null, bad);
         step = "sound menu"; s.OpenSound(true); Wait(0.3); Check("the sound menu opens", s.SoundOpen); s.OpenSound(false); Wait(0.3); Check("the sound menu closes", !s.SoundOpen && bad == null, bad); model.Speak("en");
         step = "own styles"; model.Select("fox"); model.Edit(x => x.fur = "3366FF"); model.Add(Style.Surprise()); Wait(0.6); s.Snap(Path.Combine(dir, "studio-own.png"));
