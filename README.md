@@ -1,4 +1,4 @@
-# Mèo béo (Cat Cursor)
+# Cat Cursor
 
 Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fox. Or a bunny.
 
