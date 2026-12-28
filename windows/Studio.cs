@@ -58,20 +58,29 @@ sealed class Studio : Window
     readonly Image stage = new Image { Stretch = Stretch.Fill }, badge = new Image { Width = 36, Height = 36, VerticalAlignment = VerticalAlignment.Center };
     readonly StackPanel side = new StackPanel { Margin = new Thickness(14) }, gallery = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(20, 0, 20, 14) };
     readonly ScrollViewer shelf = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled }, panel = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-    readonly PlaySwitch power; readonly Button bone, delete; readonly Button[] tabs = new Button[Tabs.Length]; readonly Border card; readonly Popup talk = new Popup { StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Bottom }; DateTime hushed; readonly List<Button> looks = new List<Button>();
+    readonly PlaySwitch power; readonly Button bone, delete; readonly Button[] tabs = new Button[Tabs.Length]; readonly Border card; readonly Popup talk = new Popup { StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Bottom }, audioPopup = new Popup { StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Bottom }; DateTime hushed, audioHushed; readonly List<Button> looks = new List<Button>();
     static readonly string[,] Names = { { "edit.coat", "coat" }, { "edit.face", "pupilSize" }, { "edit.shape", "ears" }, { "edit.extras", "extras" }, { "edit.sticker", "edge" }, { "tab.cursor", "size" } }; static readonly int[] Tabs = { 0, 1, 2, 3, 4, 5 };
     readonly Dictionary<Act, Button> moves = new Dictionary<Act, Button>();
-    WriteableBitmap frame; Surface canvas; TimeSpan last; string shown = "", listed = "", form = ""; Button globe; readonly DispatcherTimer sign = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.3) }; readonly TextBlock turn; readonly List<Button> pills = new List<Button>(); readonly List<Action> words = new List<Action>();
+    WriteableBitmap frame; Surface canvas; TimeSpan last; string shown = "", listed = "", form = ""; Button globe, soundBtn; Border soundPill; Pic soundIcon; TextBlock soundText; readonly DispatcherTimer sign = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.3) }; readonly TextBlock turn; readonly List<Button> pills = new List<Button>(); readonly List<Action> words = new List<Action>(); readonly bool hasAppIcon;
 
     public Studio(Model m, int firstTab = 0)
     {
         model = m; tab = firstTab; Resources = Look; Title = "Cat Cursor"; Width = 1010; Height = 780; MinWidth = 910; MinHeight = 700; Background = Page; FontSize = 13; UseLayoutRounding = true;
         WindowStartupLocation = WindowStartupLocation.CenterScreen; MaxHeight = SystemParameters.WorkArea.Height; MaxWidth = Math.Max(1010, SystemParameters.WorkArea.Width);
+        using (var ic = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("cat.ico"))
+            if (ic != null) { Icon = BitmapFrame.Create(ic, BitmapCreateOptions.None, BitmapCacheOption.OnLoad); hasAppIcon = true; }
 
         power = new PlaySwitch(model, "", true) { VerticalAlignment = VerticalAlignment.Center }; power.Words.FontSize = 13; AutomationProperties.SetName(power, "Cat cursor");
         power.Click += (o, e) => model.Toggle(power.IsChecked == true);
         var head = new DockPanel { Margin = new Thickness(20, 14, 20, 6) }; DockPanel.SetDock(power, Dock.Right); head.Children.Add(power);
-        globe = Bare(null, Globe); globe.VerticalAlignment = VerticalAlignment.Center; globe.Margin = new Thickness(0, 0, 18, 0); DockPanel.SetDock(globe, Dock.Right); head.Children.Add(globe); talk.PlacementTarget = globe; talk.Closed += (o, e) => { talk.Child = null; hushed = DateTime.UtcNow; };
+        globe = Bare(null, Globe); globe.VerticalAlignment = VerticalAlignment.Center; globe.Margin = new Thickness(0, 0, 14, 0); DockPanel.SetDock(globe, Dock.Right); head.Children.Add(globe); talk.PlacementTarget = globe; talk.Closed += (o, e) => { talk.Child = null; hushed = DateTime.UtcNow; };
+        soundIcon = new Pic(18, 18, DrawSoundIcon) { VerticalAlignment = VerticalAlignment.Center };
+        soundText = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0), Foreground = Toy.B("111111") };
+        var soundRow = new StackPanel { Orientation = Orientation.Horizontal }; soundRow.Children.Add(soundIcon); soundRow.Children.Add(soundText);
+        soundPill = new Border { Height = 30, CornerRadius = new CornerRadius(15), Padding = new Thickness(10, 0, 11, 0), BorderBrush = Toy.B("000000", 0.14), BorderThickness = new Thickness(1), Child = soundRow };
+        soundBtn = Bare(soundPill, SoundButton); soundBtn.VerticalAlignment = VerticalAlignment.Center; soundBtn.Margin = new Thickness(0, 0, 14, 0); DockPanel.SetDock(soundBtn, Dock.Right); head.Children.Add(soundBtn);
+        audioPopup.PlacementTarget = soundBtn; audioPopup.Closed += (o, e) => { audioPopup.Child = null; audioHushed = DateTime.UtcNow; };
+        words.Add(() => { soundText.Text = L("sound.button"); soundBtn.ToolTip = L("sound.title"); AutomationProperties.SetName(soundBtn, L("sound.title")); });
         var pair = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
         foreach (var k in new[] { "yarn", "parts" })
         {
@@ -114,14 +123,58 @@ sealed class Studio : Window
         var foot = new StackPanel(); foot.Children.Add(bar); foot.Children.Add(shelf);
 
         var all = new DockPanel(); DockPanel.SetDock(head, Dock.Top); DockPanel.SetDock(foot, Dock.Bottom); all.Children.Add(head); all.Children.Add(foot); all.Children.Add(mid); Content = all;
-        sign.Tick += (o, e) => { sign.Stop(); Icon = Source(Still.AppIcon(model.Current, 128)); };       // the taskbar icon follows once things settle
+        sign.Tick += (o, e) => { sign.Stop(); if (!hasAppIcon) Icon = Source(Still.AppIcon(model.Current, 128)); };       // keep custom app avatar when bundled
         Speak(); Play(Act.idle); Tab(tab); Refresh();
-        model.Changed += Refresh; model.Toggled += Refresh; model.Spoke += Speak; CompositionTarget.Rendering += Tick;
-        Closed += (o, e) => { model.Changed -= Refresh; model.Toggled -= Refresh; model.Spoke -= Speak; CompositionTarget.Rendering -= Tick; sign.Stop(); talk.IsOpen = false; canvas?.Dispose(); model.Save(); };
+        model.Changed += Refresh; model.Toggled += Refresh; model.Spoke += Speak; model.AudioChanged += RefreshAudio; CompositionTarget.Rendering += Tick;
+        Closed += (o, e) => { model.Changed -= Refresh; model.Toggled -= Refresh; model.Spoke -= Speak; model.AudioChanged -= RefreshAudio; CompositionTarget.Rendering -= Tick; sign.Stop(); talk.IsOpen = false; audioPopup.IsOpen = false; canvas?.Dispose(); model.Save(); };
     }
 
     static string L(string key, params string[] fill) => Lang.L(key, fill);
     Button Pill(string key, Action a, bool stays = true) { var b = new Button { Style = (System.Windows.Style)Look["pill"] }; if (key != "") { b.Content = L(key); if (stays) { words.Add(() => b.Content = L(key)); pills.Add(b); } } b.Click += (o, e) => a(); return b; }
+
+    // ---- sound quick settings in header
+    void DrawSoundIcon(DrawingContext g, Size z)
+    {
+        bool on = model.set.sounds, clicks = model.set.clickSounds;
+        var cone = Toy.Shape(new Point(1.8, 6.4), true, c => { c.LineTo(new Point(5.4, 6.4), true, true); c.LineTo(new Point(9.8, 2.8), true, true); c.LineTo(new Point(9.8, 15.2), true, true); c.LineTo(new Point(5.4, 11.6), true, true); c.LineTo(new Point(1.8, 11.6), true, true); });
+        g.DrawGeometry(Toy.B(on ? "111111" : "7A7A7A"), null, cone);
+        if (on)
+        {
+            var inner = Toy.Shape(new Point(12.0, 6.2), false, c => c.QuadraticBezierTo(new Point(14.3, 9), new Point(12.0, 11.8), true, true));
+            var outer = Toy.Shape(new Point(14.0, 4.1), false, c => c.QuadraticBezierTo(new Point(17.2, 9), new Point(14.0, 13.9), true, true));
+            g.DrawGeometry(null, Toy.Line(Toy.B(Toy.Accent(model)), 1.7), inner);
+            g.DrawGeometry(null, Toy.Line(clicks ? Toy.B(Toy.Accent(model)) : Toy.B("000000", 0.22), 1.7), outer);
+        }
+        else
+        {
+            var slash = Toy.Line(Toy.B("C94040"), 1.8);
+            g.DrawLine(slash, new Point(12.2, 6.3), new Point(16.6, 11.7));
+            g.DrawLine(slash, new Point(16.6, 6.3), new Point(12.2, 11.7));
+        }
+    }
+    void RefreshAudio() { soundIcon.InvalidateVisual(); Fill(); }
+    public Border SoundMenu()
+    {
+        var c = model.set;
+        var all = new StackPanel();
+        all.Children.Add(new TextBlock { Text = L("sound.title"), FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 10) });
+        var swAll = new PlaySwitch(model, L("cursor.sounds")) { IsChecked = c.sounds, Margin = new Thickness(0, 0, 0, 8) };
+        var swClick = new PlaySwitch(model, L("cursor.clickSounds")) { IsChecked = c.clickSounds, IsEnabled = c.sounds, Margin = new Thickness(0, 0, 0, 10) };
+        var volLabel = Toy.Name(L("cursor.volume")); volLabel.Margin = new Thickness(0, 0, 0, 2);
+        var volSl = new PlaySlider(model, "volume", 0.05, 1) { Value = c.soundVolume, IsEnabled = c.sounds, Margin = new Thickness(0, 0, 0, 10) };
+        swAll.Click += (o, e) => { c.sounds = swAll.IsChecked == true; swClick.IsEnabled = c.sounds; volSl.IsEnabled = c.sounds; model.NotifyAudio(); model.Sound(Act.meow); };
+        swClick.Click += (o, e) => { c.clickSounds = swClick.IsChecked == true; model.NotifyAudio(); if (c.clickSounds) model.Sound(Act.leftPaw); };
+        volSl.ValueChanged += (o, e) => { if (Math.Abs(c.soundVolume - volSl.Value) > 1e-4) { c.soundVolume = volSl.Value; model.NotifyAudio(); model.Sound(Act.meow); } };
+        all.Children.Add(swAll); all.Children.Add(swClick); all.Children.Add(volLabel); all.Children.Add(volSl);
+        var more = Bare(new Border { Height = 30, CornerRadius = new CornerRadius(9), Background = Toy.B("000000", 0.06), Padding = new Thickness(11, 0, 11, 0), Child = new TextBlock { Text = L("sound.more"), FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center } }, () => { audioPopup.IsOpen = false; Tab(5); });
+        all.Children.Add(more);
+        var box = new Border { Width = 286, Background = Toy.B(Toy.Card(model)), CornerRadius = new CornerRadius(16), BorderBrush = Toy.B("000000", 0.14), BorderThickness = new Thickness(1), Padding = new Thickness(16, 14, 16, 12), Margin = new Thickness(0, 6, 0, 0), Child = all };
+        System.Windows.Documents.TextElement.SetFontFamily(box, FontFamily); System.Windows.Documents.TextElement.SetForeground(box, Toy.B("111111")); KeyboardNavigation.SetTabNavigation(box, KeyboardNavigationMode.Cycle);
+        box.PreviewKeyDown += (o, e) => { if (e.Key == Key.Escape) { audioPopup.IsOpen = false; soundBtn.Focus(); e.Handled = true; } };
+        box.Loaded += (o, e) => box.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        return box;
+    }
+    void SoundButton() { if ((DateTime.UtcNow - audioHushed).TotalSeconds < 0.25) return; talk.IsOpen = false; audioPopup.Child = SoundMenu(); audioPopup.IsOpen = true; }
 
     // ---- languages
     void Speak()
@@ -162,7 +215,7 @@ sealed class Studio : Window
         System.Windows.Documents.TextElement.SetFontFamily(box, FontFamily); System.Windows.Documents.TextElement.SetForeground(box, Toy.B("111111")); KeyboardNavigation.SetTabNavigation(box, KeyboardNavigationMode.Cycle);
         box.PreviewKeyDown += (o, e) => { if (e.Key == Key.Escape) { talk.IsOpen = false; globe.Focus(); e.Handled = true; } }; box.Loaded += (o, e) => box.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)); return box;
     }
-    void Globe() { if ((DateTime.UtcNow - hushed).TotalSeconds < 0.25) return; talk.Child = Languages(); talk.IsOpen = true; }
+    void Globe() { if ((DateTime.UtcNow - hushed).TotalSeconds < 0.25) return; audioPopup.IsOpen = false; talk.Child = Languages(); talk.IsOpen = true; }
     void Tell(string s) => System.Windows.MessageBox.Show(this, s, "Cat Cursor");
     void Try(Action a) { try { a(); } catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { Tell(e.Message); } }
     void AddLanguage()
@@ -183,7 +236,7 @@ sealed class Studio : Window
     /// The chosen design colours the whole window.
     void Colours()
     {
-        Background = Page; turn.Foreground = Soft;
+        Background = Page; turn.Foreground = Soft; soundPill.Background = Card; soundIcon.InvalidateVisual();
         foreach (var p in pills) { bool on = p == moves[act] || bones && p == bone; p.Background = on ? Gold : Card; p.Foreground = on ? Ink : Dark; }
     }
     void Tab(int i) { tab = i; form = ""; Fill(); panel.ScrollToTop(); }
@@ -377,9 +430,9 @@ sealed class Studio : Window
         Check(L("cursor.hideArrow"), () => c.hidePointer, v => { c.hidePointer = v; dot.IsEnabled = v; model.SaveSoon(); });
         dot = Check(L("cursor.dot"), () => c.showDot, v => { c.showDot = v; model.SaveSoon(); }); dot.IsEnabled = c.hidePointer;
         Check(L("cursor.typing"), () => c.hideTyping, v => { c.hideTyping = v; model.SaveSoon(); }); Check(L("cursor.naps"), () => c.naps, v => { c.naps = v; model.SaveSoon(); }); Line();
-        Check(L("cursor.sounds"), () => c.sounds, v => { c.sounds = v; clickSounds.IsEnabled = v; vol.IsEnabled = v; model.SaveSoon(); model.Sound(Act.meow); });
-        clickSounds = Check(L("cursor.clickSounds"), () => c.clickSounds, v => { c.clickSounds = v; model.SaveSoon(); if (v) model.Sound(Act.leftPaw); }); clickSounds.IsEnabled = c.sounds;
-        vol = Level(L("cursor.volume"), "volume", 0.05, 1, () => c.soundVolume, v => { c.soundVolume = v; model.Sound(Act.meow); }); vol.IsEnabled = c.sounds;
+        Check(L("cursor.sounds"), () => c.sounds, v => { c.sounds = v; clickSounds.IsEnabled = v; vol.IsEnabled = v; model.NotifyAudio(); model.Sound(Act.meow); });
+        clickSounds = Check(L("cursor.clickSounds"), () => c.clickSounds, v => { c.clickSounds = v; model.NotifyAudio(); if (v) model.Sound(Act.leftPaw); }); clickSounds.IsEnabled = c.sounds;
+        vol = Level(L("cursor.volume"), "volume", 0.05, 1, () => c.soundVolume, v => { c.soundVolume = v; model.NotifyAudio(); model.Sound(Act.meow); }); vol.IsEnabled = c.sounds;
         updates.Add(s => { clickSounds.IsEnabled = c.sounds; vol.IsEnabled = c.sounds; }); Line();
         Check(L("cursor.login"), () => model.AtLogin, v => { try { model.AtLogin = v; } catch (Exception e) when (e is UnauthorizedAccessException || e is System.Security.SecurityException) { System.Windows.MessageBox.Show(this, L("cursor.loginRefused", "reason", e.Message), "Cat Cursor"); } Fill(); }); Line();
         Head(L("cursor.reactsTitle"));
@@ -417,6 +470,8 @@ sealed class Studio : Window
     public void Dress(string look) { foreach (var b in looks) if ((string)b.Tag == look) b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); }
     public void OpenLanguages(bool open) { if (open) globe.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); else talk.IsOpen = false; }
     public bool LanguagesOpen => talk.IsOpen;
+    public void OpenSound(bool open) { if (open) soundBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); else audioPopup.IsOpen = false; }
+    public bool SoundOpen => audioPopup.IsOpen;
     /// For the tests: presses every tile, colour and switch, and moves every slider of a tab. Returns how many.
     public int ClickForm(int i)
     {

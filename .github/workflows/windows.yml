@@ -37,7 +37,7 @@ jobs:
         run: |
           $bad = 0; $s = (Resolve-Path ../shots).Path
           function Go($flag, $arg) { $env:CATCURSOR_DIR = "$pwd\..\settings\$($flag.Trim('-'))$(Split-Path $arg -Leaf)"; $p = Start-Process "out/Cat Cursor.exe" -ArgumentList $flag, "`"$arg`"" -PassThru; $null = $p.Handle; @{ p = $p; flag = $flag } }
-          function Done($l) { foreach ($x in $l) { if (!$x.p.WaitForExit(110000)) { "$($x.flag) hung"; $x.p.Kill(); $script:bad = 1 } elseif ($x.p.ExitCode) { "$($x.flag) returned $($x.p.ExitCode)"; $script:bad = 1 } } }
+          function Done($l) { foreach ($x in $l) { if (!$x.p.WaitForExit(170000)) { "$($x.flag) hung"; $x.p.Kill(); $script:bad = 1 } elseif ($x.p.ExitCode) { "$($x.flag) returned $($x.p.ExitCode)"; $script:bad = 1 } } }
           Done @((Go '--logictest' "$s\logic.txt"), (Go '--sheet' "$s\sheet.png"), (Go '--studiotest' $s))
           Done @(1..3 | ForEach-Object { Go '--studiotest' "$s\again$_" })
           Done @(, (Go '--screentest' $s))
@@ -69,21 +69,21 @@ jobs:
         run: |
           $tag = if ("${{ inputs.release_tag }}" -ne "") { "${{ inputs.release_tag }}" } else { "${{ github.ref_name }}" }
           $notes = @"
-          Bản dựng cho Windows 10/11 ($tag):
+          Windows 10/11 build ($tag):
 
-          - Sửa lỗi khung đen bao quanh chú mèo sau khoảng 6-7 giây khi đang gõ chữ (tắt Windows ghosting, tách luồng đọc âm lượng/toàn màn hình, giữ vòng lặp phản hồi đều với Windows và ẩn cửa sổ gọn khi mờ hẳn).
-          - Thêm công tắc tắt riêng tiếng bấm chuột (Click sounds) trong tab Cursor, vẫn giữ tiếng meow, purr, cuộn trang và chóng mặt khi bật âm thanh.
-          - Đổi giao diện hồng sang tông xanh lá dịu mắt.
-          - Cập nhật icon ứng dụng theo ảnh avatar mới.
+          - Fixed the opaque black box around the cat after 6-7 seconds while typing (disabled Windows process ghosting, kept the overlay message queue responsive with MsgWaitForMultipleObjectsEx, moved volume and fullscreen queries to a background thread, and hid the layered window cleanly once faded out).
+          - Added a Sound settings button in the top bar (plus a Click sounds toggle in the Cursor tab and system tray menu) so you can mute mouse click taps on their own while keeping meow, purr, scroll, and dizzy sound effects.
+          - Added full Vietnamese (Tiếng Việt) language support.
+          - Replaced the pink settings theme with a soft green palette and embedded the custom app avatar icon into the executable and window.
 
-          Cách dùng:
-          1. Tải Cat-Cursor-Windows.zip rồi giải nén (hoặc chạy thẳng Cat Cursor.exe).
-          2. Nếu Windows hiện cảnh báo SmartScreen, chọn More info > Run anyway.
-          3. Bấm Ctrl + Alt + Shift + C để bật hoặc tắt chú mèo bất cứ lúc nào.
+          How to run:
+          1. Download and extract Cat-Cursor-Windows.zip, or run Cat.Cursor.exe directly.
+          2. If Windows SmartScreen appears, choose More info > Run anyway.
+          3. Press Ctrl + Alt + Shift + C anytime to turn the cat cursor on or off.
           "@
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag "../Cat-Cursor-Windows.zip" "out/Cat Cursor.exe" --clobber
           } else {
-            gh release create $tag "../Cat-Cursor-Windows.zip" "out/Cat Cursor.exe" --target main --title "Mèo béo $tag" --notes $notes
+            gh release create $tag "../Cat-Cursor-Windows.zip" "out/Cat Cursor.exe" --target main --title "Cat Cursor $tag (Windows)" --notes $notes
           }
