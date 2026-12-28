@@ -26,7 +26,9 @@ The app asks for no permissions and never goes online. On Windows, press Control
 
 ![Every reaction](docs/reactions.png)
 
-Clicks, scrolling, purring and dizzy falls have soft sound effects, and each animal has its own voice. Turn all sounds on or off in the tray menu or the **Cursor** tab, mute click sounds on their own with **Click sounds**, or adjust the volume.
+Clicks, scrolling, purring and dizzy falls have soft sound effects, and each animal has its own voice. Open the **Sound** button at the top of the window to toggle **Sound effects**, turn off **Click sounds** on their own, or adjust the volume. The same switches are in the tray menu and the **Cursor** tab.
+
+![Sound settings menu](docs/sound-settings.png)
 
 It also has a ball of yarn you can throw around the screen from the tray menu.
 
@@ -48,7 +50,7 @@ Move fast or click to see their powers: lightning, fire, ice, earthquakes, shado
 
 ## Your language
 
-English, 简体中文, Français, 日本語 and Español. The app follows your computer, and the speech bubble at the top of its window changes it.
+English, Tiếng Việt, 简体中文, Français, 日本語 and Español. The app follows your computer, and the speech bubble at the top of its window changes it.
 
 Yours isn't there? Click the speech bubble, then **Create a language…**. You get a small text file to translate, and **Add a language…** puts it in the app right away. To share it with everyone, see [how to translate](Languages/README.md).
 
