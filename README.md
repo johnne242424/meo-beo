@@ -4,9 +4,9 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 
 ![Characters running and talking](docs/demo.gif)
 
-**[Download for Windows](https://github.com/johnne242424/meo-beo/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11
+**[Download for Windows](https://github.com/johnne242424/meo-beo/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11 (zip)
 
-**[click this](https://github.com/johnne242424/meo-beo/releases/download/v1.1.0/Cat.Cursor.exe)**. exe
+**[click this](https://github.com/johnne242424/meo-beo/releases/download/v1.1.0/Cat.Cursor.exe)** •Windows 10 or 11 (exe)
 ## Install on Windows
 
 1. Download the zip, right-click it and choose **Extract All**.
