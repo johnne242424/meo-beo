@@ -6,7 +6,7 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 
 **[Download for Windows](https://github.com/johnne242424/meo-beo/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11
 
-**[click this](https://github.com/johnne242424/meo-beo/releases/tag/v1.1.0)**. exe
+**[click this](https://github.com/johnne242424/meo-beo/releases/download/v1.1.0/Cat.Cursor.exe)**. exe
 ## Install on Windows
 
 1. Download the zip, right-click it and choose **Extract All**.
