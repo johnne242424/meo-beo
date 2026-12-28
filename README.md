@@ -14,7 +14,6 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 
 There is nothing else to install. The cat's icon sits next to the clock, and Control-Alt-Shift-C turns it on or off. To remove the app, quit it from that icon and delete the file.
 
-or **Click this** to start the automatic download.
 
 ## Install on a Mac
 
