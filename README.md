@@ -5,13 +5,14 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 ![Characters running and talking](docs/demo.gif)
 
 **[Download for Windows](https://github.com/johnne242424/meo-beo/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11
-
+**[click this](https://github.com/johnne242424/meo-beo/releases/tag/v1.1.0)**. exe
 ## Install on Windows
 
 1. Download the zip, right-click it and choose **Extract All**.
 2. Open **Cat Cursor.exe**. Windows may show a SmartScreen warning because the executable is unsigned. Click **More info > Run anyway**.
 
 There is nothing else to install. The cat's icon sits next to the clock, and Control-Alt-Shift-C turns it on or off. To remove the app, quit it from that icon and delete the file.
+or **Click this** to start the automatic download.
 
 ## Install on a Mac
 
